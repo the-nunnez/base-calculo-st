@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Base de Cálculo ST</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;padding:0}
+[hidden]:not([hidden=until-found i]){display:none!important}
+img{max-width:100%}
+/* Layout: fluxo em 3 etapas (upload → sequência do pedido → resultado), cards de totais e tabela com cabeçalho azul-marinho. Tema claro único. */
+:root{
+  --bg:#f4f6fa; --surface:#ffffff; --ink:#1b2340; --muted:#5f6880; --line:#e1e5ee; --soft:#eef1fa;
+  --navy:#17214d; --navy-2:#24306a; --green:#0a7a55; --green-soft:#d9f0e5; --green-ink:#075c40;
+  --warn:#b4530a; --warn-soft:#fdf0e3; --bad:#b42318; --bad-soft:#fdecea;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:16px;padding-block:28px 56px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;color:var(--navy);display:flex;align-items:center;gap:10px}
+h1 svg{flex:none}
+.lead{color:var(--muted);margin:6px 0 0;max-width:62ch}
+.tabs{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px;align-self:flex-start}
+.tabs button{font:inherit;font-weight:600;font-size:13px;border:0;background:transparent;color:var(--muted);padding:8px 18px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
+.btn{font:inherit;font-weight:600;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 16px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{border-color:var(--navy-2)}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}
+.btn.green:hover{background:var(--green-ink)}
+.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--navy-2);padding-inline:8px}
+.btn.ghost:hover{background:var(--soft)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn svg{width:16px;height:16px;flex:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label.btn:focus-within{outline:2px solid var(--green);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.panel-head h2{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.pill{font-size:11px;font-weight:600;border:1px solid var(--green);color:var(--green-ink);background:var(--green-soft);padding:1px 8px;border-radius:999px}
+.pill.navy{border-color:var(--navy-2);color:var(--navy);background:var(--soft)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.note{display:flex;gap:8px;align-items:flex-start;background:var(--soft);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--ink)}
+.note svg{flex:none;margin-top:2px;color:var(--navy-2)}
+.note.warn{background:var(--warn-soft)} .note.warn svg{color:var(--warn)}
+
+/* upload */
+.drop{border:2px dashed #c6cde0;border-radius:14px;background:var(--surface);padding:44px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;transition:background .15s,border-color .15s}
+.drop.over{border-color:var(--green);background:var(--green-soft)}
+.drop .ic{width:56px;height:56px;border-radius:14px;background:var(--soft);display:grid;place-items:center;color:var(--navy)}
+.drop h3{margin:0;font-size:17px;color:var(--navy)}
+.drop p{margin:0;color:var(--muted)}
+.err{color:var(--bad);font-weight:500}
+
+/* stepper */
+.steps{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;color:var(--muted)}
+.steps span{display:inline-flex;align-items:center;gap:8px}
+.steps b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--line);color:var(--muted)}
+.steps .on{color:var(--navy);font-weight:600} .steps .on b{background:var(--navy);color:#fff}
+.steps .done b{background:var(--green);color:#fff}
+
+/* NF header */
+.nfhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 20px}
+.kv .k{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kv .v{font-weight:600;overflow-wrap:anywhere}
+
+/* sequence step */
+.seqlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seqrow{display:grid;grid-template-columns:64px minmax(0,1fr) 100px 84px 130px 96px;gap:14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.seqrow:last-child{border-bottom:0}
+.seqrow.hd{background:var(--navy);color:#fff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding-block:10px}
+.seqrow .ln{font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.seqrow .ds{min-width:0}
+.seqrow .ds .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seqrow .ds .s{font-size:12px;color:var(--muted)}
+.seqrow .vl{text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
+.seqrow input{font:inherit;font-weight:700;font-size:15px;width:100%;text-align:center;border:1.5px solid #c6cde0;border-radius:8px;padding:8px;color:var(--navy);background:#fff;font-variant-numeric:tabular-nums}
+.seqrow input:focus{border-color:var(--green);outline:none;box-shadow:0 0 0 3px var(--green-soft)}
+.seqrow input.bad{border-color:var(--bad);background:var(--bad-soft)}
+.seqtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seqtools .lbl{font-size:12px;font-weight:600;color:var(--muted);margin-right:4px}
+.paste{display:flex;flex-direction:column;gap:8px}
+.paste textarea{font:inherit;font-variant-numeric:tabular-nums;border:1.5px solid #c6cde0;border-radius:8px;padding:10px;min-height:110px;resize:vertical;width:100%}
+.footer-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--navy);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.kpi.plain{border-top-color:var(--line)}
+.kpi.green{border-top-color:var(--green)}
+.kpi .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kpi .v{font-size:22px;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi.green .v{color:var(--green)}
+.kpi .x{font-size:12px;color:var(--muted)}
+
+/* table */
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;background:var(--soft);border-bottom:1px solid var(--line)}
+.filters .lbl{font-size:12px;font-weight:700;color:var(--ink)}
+.chip{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--muted);padding:5px 14px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.tablecard{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;white-space:nowrap;text-align:right}
+thead th{background:var(--navy);color:#fff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;vertical-align:bottom}
+thead th .c{display:block;font-size:10px;font-weight:600;opacity:.6;letter-spacing:.08em}
+th.l,td.l{text-align:left}
+tbody td{border-bottom:1px solid var(--line)}
+tbody tr:hover td{background:#f8f9fd}
+th.hl{background:var(--green)}
+td.hl{background:var(--green-soft);font-weight:700;color:var(--green-ink)}
+tbody tr:hover td.hl{background:#cbe9db}
+td.seq{font-weight:800;color:var(--navy);text-align:center}
+th.seq{text-align:center}
+td.desc{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+td.desc small{display:block;color:var(--muted);font-size:11px}
+tfoot td{background:var(--navy);color:#fff;font-weight:700}
+tfoot td.hl{background:var(--green);color:#fff}
+td .ed{font:inherit;width:78px;text-align:right;border:1px solid transparent;border-bottom:1px dashed #b7bfd3;background:transparent;color:inherit;padding:2px 4px;border-radius:4px;font-variant-numeric:tabular-nums}
+td .ed:hover{border-color:#c6cde0}
+td .ed:focus{border-color:var(--green);background:#fff;outline:none}
+td .ed.pct{width:58px}
+.ok{color:var(--green)} .dif{color:var(--warn);font-weight:600}
+td small.src{display:block;font-size:9px;font-weight:700;color:var(--muted);letter-spacing:.06em}
+.copyrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:12px 14px;border-top:1px solid var(--line);background:#fafbfe}
+.copyrow span{font-size:12px;color:var(--muted);margin-right:4px}
+
+/* dados da NF para o SAP (copiar) */
+.dnfbox{border:1px solid var(--line);border-radius:10px;background:#fafbfe;padding:10px 12px}
+.dnfbox .t{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:8px}.dnfbox .t span:first-child{font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.dnfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.dnf{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;min-width:0;position:relative}
+.dnf:hover:not([disabled]){border-color:var(--green)}.dnf[disabled]{cursor:default;opacity:.6}
+.dnf .k{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-right:62px}
+.dnf .v{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
+.dnf .c{position:absolute;right:9px;top:7px;font-size:10.5px;color:var(--muted)}
+.dnf.full{grid-column:1/-1}.dnf.full .v{font-size:13px}
+.dnf.ok{border-color:var(--green);background:var(--green-soft)}.dnf.ok .c{color:var(--green-ink);font-weight:600}
+
+/* how-to */
+.how ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:70ch}
+.formulas{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 24px;font-size:13px}
+.formulas div{padding:8px 12px;background:var(--soft);border-radius:8px}
+.formulas b{color:var(--navy)}
+
+/* modo compacto (etapas 2 e 3): tudo visível sem rolar a página; só a tabela rola por dentro */
+.compact .wrap{max-width:1600px;padding-block:8px 12px;gap:8px}
+.compact h1{font-size:17px}.compact h1 svg{width:20px;height:20px}
+.compact header .lead{display:none}
+.compact .tabs{padding:2px}.compact .tabs button{padding:4px 14px;font-size:12px}
+.compact .steps{font-size:12px;gap:4px 16px}.compact .steps b{width:18px;height:18px;font-size:10px}
+.compact #viewProc{gap:8px!important}
+.compact .panel{padding:10px 14px;gap:8px;border-radius:10px}
+.compact .panel-head{padding-bottom:8px;gap:8px}.compact .panel-head h2{font-size:14px}
+.compact .btn{padding:6px 12px;font-size:12px}
+.compact .nfhead{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 14px}
+.compact .kv .k{font-size:10px}.compact .kv .v{font-size:13px}
+.compact #stRes{gap:8px!important}
+.compact #stRes .note{display:none}
+.compact .kpis{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.compact .kpi{padding:7px 12px;gap:2px;border-radius:10px}.compact .kpi .v{font-size:16px}.compact .kpi .k{font-size:10px}.compact .kpi .x{font-size:11px}
+.compact .dnfbox{padding:6px 10px}.compact .dnfbox .t{margin-bottom:5px}
+.compact .dnfg{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.compact .dnf{padding:3px 8px}.compact .dnf .v{font-size:13px}.compact .dnf .k{font-size:10px}.compact .dnf .c{top:4px}
+.compact .dnf.full{grid-column:span 2}.compact .dnf.full:last-child{grid-column:1/-1}
+.compact .filters{padding:6px 10px}.compact .chip{padding:3px 12px}
+.compact .copyrow{padding:6px 10px}
+.compact table{font-size:12px}.compact th,.compact td{padding:5px 8px}
+.compact #stRes .scroll{max-height:calc(100vh - 480px);min-height:150px;overflow:auto}
+.compact #stRes thead th{position:sticky;top:0;z-index:1}
+.compact #stRes tfoot td{position:sticky;bottom:0}
+.compact .seqlist{max-height:calc(100vh - 400px);min-height:140px;overflow:auto}
+.compact .seqrow{padding:6px 14px}.compact .seqrow.hd{position:sticky;top:0;z-index:1;padding-block:7px}
+.compact .seqrow input{padding:4px 6px;font-size:14px}
+.compact .seqtools .btn{padding:5px 10px}
+.compact .note{padding:6px 12px}
+/* telas baixas (janela pequena): corta o que não é essencial e dá o resto da altura à tabela */
+@media (max-height:720px){
+  .compact header,.compact .steps{display:none}
+  .compact .wrap{padding-block:6px 8px;gap:6px}
+  .compact #viewProc,.compact #stRes{gap:6px!important}
+  .compact .panel{padding:8px 12px;gap:6px}
+  .compact .panel-head{padding-bottom:6px}
+  .compact .kpi{padding:5px 10px}.compact .kpi .x{display:none}.compact .kpi .v{font-size:15px}
+  .compact .nfhead .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .compact td.desc small{display:none}
+  .compact th,.compact td{padding:3px 8px}
+  .compact .filters{padding:4px 8px}.compact .copyrow{padding:4px 8px}
+  .compact #stRes .scroll{max-height:calc(100vh - 290px);min-height:200px}
+  .compact .seqlist{max-height:calc(100vh - 300px);min-height:120px}
+}
+@media (max-height:560px){.compact .kpis{display:none}.compact #stRes .scroll{max-height:calc(100vh - 220px)}}
+@media (max-width:900px){.compact .nfhead,.compact .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.compact .dnfg{grid-template-columns:repeat(2,minmax(0,1fr))}.compact #stRes .scroll{max-height:60vh}}
+td.cpv{cursor:copy}td.cpv:hover{box-shadow:inset 0 0 0 2px var(--green)}td.cpv.cpd{background:var(--green)!important;color:#fff!important}
+.qtyin{font:inherit;font-weight:700;width:100%;text-align:center;border:1.5px solid #c6cde0;border-radius:8px;padding:6px;color:var(--navy);background:#fff;font-variant-numeric:tabular-nums}
+.qtyin:focus{border-color:var(--green);outline:none;box-shadow:0 0 0 3px var(--green-soft)}
+.acts{display:flex;gap:2px;justify-content:flex-end}.seqrow .btn.ghost{padding:5px 8px}
+/* janela dos dados da NF */
+.modal{position:fixed;inset:0;background:rgba(23,33,77,.45);display:grid;place-items:center;padding:16px;z-index:30}
+.modal .card{background:var(--surface);border-radius:14px;padding:16px 18px;width:min(560px,100%);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal .card h3{margin:0;font-size:15px;color:var(--navy)}
+.modal .mrow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.modal .sub{font-size:12px;color:var(--muted)}
+.modal .dnfg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.modal .dnf .v{font-size:15px}
+.modal .dnf.full,.modal .dnf.full:last-child{grid-column:1/-1}
+.modal .dnf.full .v{font-size:13px}
+@media (max-width:520px){.modal .dnfg{grid-template-columns:1fr}}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.show{opacity:1}
+@media (max-width:640px){
+  .seqrow{grid-template-columns:44px minmax(0,1fr) 64px 84px 90px}
+  .seqrow .vl{display:none}
+  .panel{padding:18px 16px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M12 10h2M16 10h0M8 14h2M12 14h2M8 18h2M12 18h4M16 14v4"/></svg>Base de Cálculo ST</h1>
+    <p class="lead">Envie o arquivo XML da NF-e. Os itens são lidos automaticamente, você informa a sequência de cada item no pedido SAP e a BC ICMS-ST (base dupla), o ICMS-ST e a base de PIS/COFINS são calculados por item.</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tabProc" aria-selected="true">Processar NF</button>
+    <button type="button" role="tab" id="tabHow" aria-selected="false">Como usar</button>
+  </div>
+
+  <!-- ===== Processar ===== -->
+  <div id="viewProc" style="display:flex;flex-direction:column;gap:20px">
+    <div class="steps" id="steps"></div>
+
+    <!-- Etapa 1: upload -->
+    <section id="stUpload">
+      <label class="drop" id="drop" for="fileIn">
+        <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg></span>
+        <h3>Arraste o XML da NF-e aqui</h3>
+        <p>ou</p>
+        <span class="btn green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Selecionar arquivo XML</span>
+        <p style="font-size:12px">Arquivo .xml da NF-e modelo 55</p>
+        <p class="err" id="upErr" hidden></p>
+      </label>
+      <input id="fileIn" type="file" accept=".xml,text/xml" hidden>
+      <div style="display:flex;justify-content:center;margin-top:10px">
+        <button type="button" class="btn ghost" id="btnSample">Testar com a NF 565110 (exemplo)</button>
+      </div>
+    </section>
+
+    <!-- Etapa 2: sequência -->
+    <section class="panel" id="stSeq" hidden>
+      <div class="panel-head">
+        <h2>Qual a sequência dos itens no pedido? <span class="pill navy" id="seqCount"></span></h2>
+        <div class="actions"><button type="button" class="btn navy" id="btnDados2">Dados da NF (SAP)</button><button type="button" class="btn" id="btnBack1">Trocar XML</button></div>
+      </div>
+      <div class="nfhead" id="nfhead1"></div>
+      <div class="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span id="seqMsg"></span></div>
+      <div class="seqtools">
+        <span class="lbl">Preencher:</span>
+        <button type="button" class="btn" data-fill="10">10, 20, 30…</button>
+        <button type="button" class="btn" data-fill="1">1, 2, 3…</button>
+        <button type="button" class="btn" data-fill="ped" id="btnFillPed" hidden>Item do pedido no XML</button>
+        <button type="button" class="btn" id="btnPasteToggle">Colar lista do SAP</button>
+        <button type="button" class="btn ghost" data-fill="clear">Limpar</button>
+      </div>
+      <div class="paste" id="pasteBox" hidden>
+        <label for="pasteTa" style="font-size:13px;color:var(--muted)">Cole a coluna de itens copiada do SAP (um número por linha, na ordem das linhas da NF):</label>
+        <textarea id="pasteTa" placeholder="10&#10;20&#10;30"></textarea>
+        <div><button type="button" class="btn navy" id="btnPasteApply">Aplicar</button></div>
+      </div>
+      <div class="seqlist" id="seqList"></div>
+      <p class="err" id="seqErr" hidden></p>
+      <div class="footer-actions">
+        <span style="font-size:12px;color:var(--muted)">Enter passa para a linha de baixo.</span>
+        <button type="button" class="btn green" id="btnCalc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Confirmar sequência e calcular</button>
+      </div>
+    </section>
+
+    <!-- Etapa 3: resultado -->
+    <section id="stRes" hidden style="display:flex;flex-direction:column;gap:20px">
+      <div class="kpis" id="kpis"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Itens na sequência do pedido <span class="pill" id="resCount"></span></h2>
+          <div class="actions">
+            <button type="button" class="btn green" id="btnXlsx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Baixar Excel</button>
+            <button type="button" class="btn" id="btnCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar para Excel</button>
+            <button type="button" class="btn navy" id="btnDados">Dados da NF (SAP)</button>
+            <button type="button" class="btn" id="btnSeqEdit">Editar sequência</button>
+            <button type="button" class="btn" id="btnNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Nova NF</button>
+          </div>
+        </div>
+        <div class="nfhead" id="nfhead2"></div>
+        <div class="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>Clique nos campos sublinhados para corrigir alíquota, valor ou quantidade. As colunas calculadas são refeitas na hora.</span></div>
+        <div class="tablecard">
+          <div class="filters">
+            <span class="lbl">Filtros:</span>
+            <button type="button" class="chip" data-flt="all" aria-pressed="true">Todos</button>
+            <button type="button" class="chip" data-flt="st" aria-pressed="false">Item com ICMS-ST</button>
+            <button type="button" class="chip" data-flt="nost" aria-pressed="false">Item sem ICMS-ST</button>
+            <button type="button" class="chip" data-flt="dif" aria-pressed="false">ST diferente da base dupla</button>
+          </div>
+          <div class="scroll"><table id="tbl"></table></div>
+          <div class="copyrow">
+            <span>Copiar coluna na sequência do pedido:</span>
+            <button type="button" class="btn" data-copy="M">Vlr Unit. + ST</button>
+            <button type="button" class="btn" data-copy="N">Vlr total item</button>
+            <button type="button" class="btn" data-copy="O">BC PIS/COFINS</button>
+            <button type="button" class="btn" data-copy="H">BC ICMS-ST</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== Como usar ===== -->
+  <section class="panel how" id="viewHow" hidden>
+    <div class="panel-head"><h2>Como usar</h2></div>
+    <ol>
+      <li>Em <b>Processar NF</b>, envie o XML da nota (arraste ou selecione).</li>
+      <li>O app conta as linhas de itens da NF e pergunta a <b>sequência de cada item no pedido</b>. Digite linha por linha ou use os atalhos: 10, 20, 30…, 1, 2, 3… ou cole a coluna de itens copiada do SAP. Se uma linha da NF virou mais de um item no pedido, use <b>Clonar</b> e informe a quantidade e o item de cada parte.</li>
+      <li>Clique em <b>Confirmar sequência e calcular</b>. A tabela sai ordenada pela sequência do pedido. A sequência fica gravada neste navegador e volta preenchida quando a mesma NF for enviada de novo.</li>
+      <li>Quando a NF tem ICMS-ST destacado, a <b>BC ICMS-ST</b> e o <b>VL ICMS-ST</b> são os do XML (o que vai para o SAP). A coluna <b>Dif. ST</b> mostra quanto o ST recalculado pela base dupla difere do destacado.</li>
+      <li>Use <b>Baixar Excel</b> (mesmo layout da planilha, com fórmulas) ou <b>Copiar para Excel</b>. Clique nos valores de <b>VL unit + ST</b> e <b>BC PIS/COFINS</b> para copiar um por um.</li>
+    </ol>
+    <h2 style="font-size:15px;margin:8px 0 0">Fórmulas (iguais à planilha CALCULO_BASE)</h2>
+    <div class="formulas">
+      <div><b>Base</b> = Valor produto + IPI + frete/seguro/outras − desconto</div>
+      <div><b>Valor IPI</b> = IPI do XML (ou Valor produto × % IPI)</div>
+      <div><b>ICMS</b> = Base × % interestadual</div>
+      <div><b>BC ICMS-ST e ICMS-ST</b> = os destacados no XML, quando a NF traz ST. Sem destaque: (Base − ICMS) ÷ (1 − % interna), base dupla</div>
+      <div><b>ST base dupla</b> (conferência) = (Base − ICMS) ÷ (1 − % interna) × % interna − ICMS · com MVA no XML: Base × (1 + MVA)</div>
+      <div><b>ICMS-ST</b> = BC ICMS-ST × % interna − ICMS</div>
+      <div><b>Vlr total item</b> = Base + ICMS-ST</div>
+      <div><b>Vlr Unit. + ST</b> = Vlr total item ÷ Quantidade</div>
+      <div><b>BC PIS/COFINS</b> = Base − ICMS</div>
+      <div><b>PIS</b> = BC × <span id="howPis">1,65</span>% · <b>COFINS</b> = BC × <span id="howCof">7,60</span>%</div>
+    </div>
+    <div class="actions" style="align-items:flex-end;gap:16px">
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)">% PIS<input id="pPis" class="ed" style="width:90px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px" value="1,65"></label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)">% COFINS<input id="pCof" class="ed" style="width:90px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px" value="7,60"></label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)">% interna (quando o XML não traz)<input id="pInt" class="ed" style="width:90px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px" value="18,00"></label>
+    </div>
+  </section>
+</div>
+<div id="modalHost"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const SAMPLE_XML = "<nfeProc versao=\"4.00\" xmlns=\"http://www.portalfiscal.inf.br/nfe\"><NFe xmlns=\"http://www.portalfiscal.inf.br/nfe\"><infNFe Id=\"NFe35261011222333000181550000005651101167970730\" versao=\"4.00\"><ide><cUF>35<\/cUF><cNF>16797073<\/cNF><natOp>VENDA DE MERCADORIA<\/natOp><mod>55<\/mod><serie>0<\/serie><nNF>565110<\/nNF><dhEmi>2026-10-02T16:43:00-03:00<\/dhEmi><dhSaiEnt>2026-10-02T16:43:00-03:00<\/dhSaiEnt><tpNF>1<\/tpNF><idDest>2<\/idDest><cMunFG>3550308<\/cMunFG><tpImp>1<\/tpImp><tpEmis>1<\/tpEmis><cDV>0<\/cDV><tpAmb>1<\/tpAmb><finNFe>1<\/finNFe><indFinal>1<\/indFinal><indPres>9<\/indPres><indIntermed>0<\/indIntermed><procEmi>0<\/procEmi><verProc>12.1.2410 | 3.0<\/verProc><\/ide><emit><CNPJ>11222333000181<\/CNPJ><xNome>FORNECEDOR EXEMPLO LTDA<\/xNome><xFant>EXEMPLO MATRIZ<\/xFant><enderEmit><xLgr>RUA DO FORNECEDOR<\/xLgr><nro>477<\/nro><xBairro>CENTRO<\/xBairro><cMun>3550308<\/cMun><xMun>SAO PAULO<\/xMun><UF>SP<\/UF><CEP>02522000<\/CEP><cPais>1058<\/cPais><xPais>BRASIL<\/xPais><fone>1100000000<\/fone><\/enderEmit><IE>123456789012<\/IE><IEST>12345678901<\/IEST><CRT>3<\/CRT><\/emit><dest><CNPJ>12345678000195<\/CNPJ><xNome>EMPRESA DESTINATARIA EXEMPLO S.A.<\/xNome><enderDest><xLgr>RUA DO DESTINATARIO<\/xLgr><nro>151<\/nro><xBairro>CENTRO<\/xBairro><cMun>3106200<\/cMun><xMun>BELO HORIZONTE<\/xMun><UF>MG<\/UF><CEP>30664000<\/CEP><cPais>1058<\/cPais><xPais>BRASIL<\/xPais><fone>1100000001<\/fone><\/enderDest><indIEDest>1<\/indIEDest><IE>0123456789012<\/IE><email>fiscal@exemplo.com.br<\/email><\/dest><det nItem=\"1\"><prod><cProd>RC000614458<\/cProd><cEAN>SEM GTIN<\/cEAN><xProd>333C7305 FILTRO CABINE                  IMPORTADO<\/xProd><NCM>84213100<\/NCM><CEST>0104100<\/CEST><cBenef /><CFOP>6403<\/CFOP><uCom>UN<\/uCom><qCom>1.0000<\/qCom><vUnCom>159.9600000000<\/vUnCom><vProd>159.96<\/vProd><cEANTrib>SEM GTIN<\/cEANTrib><uTrib>UN<\/uTrib><qTrib>1.0000<\/qTrib><vUnTrib>159.9600000000<\/vUnTrib><indTot>1<\/indTot><\/prod><imposto><ICMS><ICMS10><orig>2<\/orig><CST>10<\/CST><modBC>3<\/modBC><vBC>159.96<\/vBC><pICMS>4.0000<\/pICMS><vICMS>6.40<\/vICMS><modBCST>4<\/modBCST><pMVAST>0.0100<\/pMVAST><vBCST>187.29<\/vBCST><pICMSST>18.0000<\/pICMSST><vICMSST>27.31<\/vICMSST><\/ICMS10><\/ICMS><IPI><cEnq>999<\/cEnq><IPINT><CST>53<\/CST><\/IPINT><\/IPI><PIS><PISNT><CST>04<\/CST><\/PISNT><\/PIS><COFINS><COFINSNT><CST>04<\/CST><\/COFINSNT><\/COFINS><IBSCBS><CST>000<\/CST><cClassTrib>000001<\/cClassTrib><gIBSCBS><vBC>153.56<\/vBC><gIBSUF><pIBSUF>0.1000<\/pIBSUF><vIBSUF>0.15<\/vIBSUF><\/gIBSUF><gIBSMun><pIBSMun>0<\/pIBSMun><vIBSMun>0<\/vIBSMun><\/gIBSMun><vIBS>0.15<\/vIBS><gCBS><pCBS>0.9000<\/pCBS><vCBS>1.38<\/vCBS><\/gCBS><\/gIBSCBS><\/IBSCBS><\/imposto><vItem>187.27<\/vItem><\/det><total><ICMSTot><vBC>159.96<\/vBC><vICMS>6.40<\/vICMS><vICMSDeson>0<\/vICMSDeson><vFCPUFDest>0<\/vFCPUFDest><vICMSUFDest>0<\/vICMSUFDest><vICMSUFRemet>0<\/vICMSUFRemet><vFCP>0<\/vFCP><vBCST>187.29<\/vBCST><vST>27.31<\/vST><vFCPST>0<\/vFCPST><vFCPSTRet>0<\/vFCPSTRet><vProd>159.96<\/vProd><vFrete>0<\/vFrete><vSeg>0<\/vSeg><vDesc>0<\/vDesc><vII>0<\/vII><vIPI>0<\/vIPI><vIPIDevol>0<\/vIPIDevol><vPIS>0<\/vPIS><vCOFINS>0<\/vCOFINS><vOutro>0<\/vOutro><vNF>187.27<\/vNF><\/ICMSTot><IBSCBSTot><vBCIBSCBS>153.56<\/vBCIBSCBS><gIBS><gIBSUF><vDif>0<\/vDif><vDevTrib>0<\/vDevTrib><vIBSUF>0.15<\/vIBSUF><\/gIBSUF><gIBSMun><vDif>0<\/vDif><vDevTrib>0<\/vDevTrib><vIBSMun>0<\/vIBSMun><\/gIBSMun><vIBS>0.15<\/vIBS><vCredPres>0<\/vCredPres><vCredPresCondSus>0<\/vCredPresCondSus><\/gIBS><gCBS><vDif>0<\/vDif><vDevTrib>0<\/vDevTrib><vCBS>1.38<\/vCBS><vCredPres>0<\/vCredPres><vCredPresCondSus>0<\/vCredPresCondSus><\/gCBS><\/IBSCBSTot><vNFTot>187.27<\/vNFTot><\/total><transp><modFrete>1<\/modFrete><transporta><CNPJ>99888777000166<\/CNPJ><xNome>TRANSPORTADORA EXEMPLO LTDA<\/xNome><IE>123456789013<\/IE><xEnder>RUA DA TRANSPORTADORA, 100<\/xEnder><xMun>SAO PAULO<\/xMun><UF>SP<\/UF><\/transporta><vol><qVol>1<\/qVol><esp>VOLUME<\/esp><pesoL>2.000<\/pesoL><pesoB>2.000<\/pesoB><\/vol><\/transp><cobr><fat><nFat>0000565110<\/nFat><vOrig>187.27<\/vOrig><vDesc>0<\/vDesc><vLiq>187.27<\/vLiq><\/fat><dup><nDup>001<\/nDup><dVenc>2026-10-31<\/dVenc><vDup>187.27<\/vDup><\/dup><\/cobr><pag><detPag><indPag>1<\/indPag><tPag>15<\/tPag><vPag>187.27<\/vPag><\/detPag><\/pag><infAdic><infCpl>Pedido de Compra - 4500302940 Comprador: EXEMPLO|Vendedor: EXEMPLO<\/infCpl><\/infAdic><infRespTec><CNPJ>11111111000191<\/CNPJ><xContato>Responsavel Tecnico Exemplo<\/xContato><email>suporte@exemplo.com.br<\/email><fone>1100000002<\/fone><\/infRespTec><\/infNFe><\/NFe><protNFe versao=\"4.00\"><infProt Id=\"Id135264154063242\"><tpAmb>1<\/tpAmb><verAplic>SP_NFE_PL009_V4<\/verAplic><chNFe>35261011222333000181550000005651101167970730<\/chNFe><dhRecbto>2026-10-02T16:43:24-03:00<\/dhRecbto><nProt>135264154063242<\/nProt><digVal>VfDWIHaymPvbN5ToULuaBkt4Rw8=<\/digVal><cStat>100<\/cStat><xMotivo>Autorizado o uso da NF-e<\/xMotivo><\/infProt><\/protNFe><\/nfeProc>";
+const state = { nf: null, step: 1, pis: 0.0165, cof: 0.076, intDef: 0.18, flt: 'all' };
+
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const num = v => { if (v == null) return NaN; v = String(v).trim().replace('%','').replace(/^R\$\s*/,''); if (v.includes(',')) v = v.replace(/\./g,'').replace(',', '.'); return parseFloat(v); };
+const fmt = (v, d=2) => isFinite(v) ? v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}) : '—';
+const brl = v => 'R$ ' + fmt(v);
+const pct = v => isFinite(v) ? (v*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
+const qty = v => isFinite(v) ? v.toLocaleString('pt-BR',{maximumFractionDigits:4}) : '';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2400); }
+async function copyText(txt){
+  try { await navigator.clipboard.writeText(txt); toast('Copiado. Cole no Excel ou no SAP.'); }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); let ok=false; try{ok=document.execCommand('copy');}catch(_){} ta.remove(); toast(ok?'Copiado. Cole no Excel ou no SAP.':'Não foi possível copiar'); }
+}
+
+/* ---------- leitura do XML ---------- */
+function tx(el, tag){ if(!el) return ''; const n = el.getElementsByTagName(tag)[0]; return n ? n.textContent.trim() : ''; }
+function parseNFe(xmlText){
+  const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('O arquivo não é um XML válido.');
+  const inf = doc.getElementsByTagName('infNFe')[0];
+  if (!inf) throw new Error('Este XML não é uma NF-e (grupo infNFe não encontrado).');
+  const ide = inf.getElementsByTagName('ide')[0], emit = inf.getElementsByTagName('emit')[0], dest = inf.getElementsByTagName('dest')[0];
+  const infCpl = tx(inf,'infCpl');
+  const pedMatch = infCpl.match(/(?<!\d)(45\d{8})(?!\d)/) || infCpl.match(/pedido(?:\s+de\s+compra)?\s*[-:nº°.]*\s*(\d{6,})/i);
+  const items = [...inf.getElementsByTagName('det')].map(det => {
+    const prod = det.getElementsByTagName('prod')[0];
+    const icmsWrap = det.getElementsByTagName('ICMS')[0];
+    const icms = icmsWrap ? [...icmsWrap.children][0] : null;
+    const ipi = det.getElementsByTagName('IPI')[0];
+    const pICMS = num(tx(icms,'pICMS')), pST = num(tx(icms,'pICMSST')), pIPI = num(tx(ipi,'pIPI'));
+    return {
+      nItem: parseInt(det.getAttribute('nItem'),10), nItemPed: tx(prod,'nItemPed'), xPed: tx(prod,'xPed'),
+      cProd: tx(prod,'cProd'), xProd: tx(prod,'xProd').replace(/\s{2,}/g,' '), ncm: tx(prod,'NCM'), cfop: tx(prod,'CFOP'),
+      cst: (tx(icms,'orig')||'') + (tx(icms,'CST') || tx(icms,'CSOSN')),
+      B: isFinite(pICMS) ? pICMS/100 : 0, C: num(tx(prod,'vProd')), E: isFinite(pST) ? pST/100 : NaN,
+      F: isFinite(pIPI) ? pIPI/100 : 0, J: num(tx(prod,'qCom')), vUn: num(tx(prod,'vUnCom')),
+      MVA: (v=>isFinite(v)&&v>1?v/100:0)(num(tx(icms,'pMVAST'))), vIPI: num(tx(ipi,'vIPI'))||0, S: (num(tx(prod,'vFrete'))||0)+(num(tx(prod,'vSeg'))||0)+(num(tx(prod,'vOutro'))||0), X: num(tx(prod,'vDesc'))||0,
+      seq: null, hasST: isFinite(num(tx(icms,'vICMSST'))) && num(tx(icms,'vICMSST')) > 0,
+      xml: { vBCST: num(tx(icms,'vBCST')), vICMSST: num(tx(icms,'vICMSST')), vICMS: num(tx(icms,'vICMS')) }
+    };
+  });
+  if (!items.length) throw new Error('Nenhum item (det) encontrado na NF-e.');
+  const tot = inf.getElementsByTagName('ICMSTot')[0];
+  return {
+    nNF: tx(ide,'nNF'), serie: tx(ide,'serie'), dhEmi: tx(ide,'dhEmi'),
+    chave: (inf.getAttribute('Id')||'').replace(/\D/g,'') || tx(doc.documentElement,'chNFe'), prot: tx(doc.documentElement,'nProt'), dhAut: tx(doc.documentElement,'dhRecbto'),
+    emit: tx(emit,'xNome'), ufO: tx(emit.getElementsByTagName('enderEmit')[0],'UF'),
+    dest: tx(dest,'xNome'), ufD: tx(dest && dest.getElementsByTagName('enderDest')[0],'UF'),
+    pedido: ((items.find(i=>/^45\d{8}$/.test(String(i.xPed||'').trim()))||{}).xPed) || (pedMatch && /^45\d{8}$/.test(pedMatch[1]) ? pedMatch[1] : '') || (items.find(i=>i.xPed)||{}).xPed || (pedMatch ? pedMatch[1] : ''),
+    vNF: num(tx(tot,'vNF')), vBCST: num(tx(tot,'vBCST')), vST: num(tx(tot,'vST')), vProd: num(tx(tot,'vProd')),
+    items
+  };
+}
+
+/* ---------- cálculo (planilha) ---------- */
+function calc(it){
+  const B = it.B||0, C = it.C||0, E = isFinite(it.E) ? it.E : state.intDef, F = it.F||0, J = it.J||0;
+  // Base = valor do produto + IPI + frete/seguro/outras − desconto (base dupla, uso e consumo)
+  const G = it.vIPI > 0 ? it.vIPI : C*F, S = it.S||0, X = it.X||0, base = C + G + S - X;
+  // Com MVA destacado pelo fornecedor: BC ST = Base × (1 + MVA); sem MVA: base dupla
+  // Arredondamento em 2 casas a cada etapa, como o SAP e o XML fazem
+  const r2 = v => Math.round(v*100 + (v>=0?1e-9:-1e-9))/100;
+  const MVA = it.MVA||0, D = r2(base*B);
+  // Conferência: ST pela base dupla (ou MVA do fornecedor)
+  // MVA só vale se reproduzir a BC ST do XML; se não bater, o fornecedor usou base dupla
+  const xb = it.xml && it.xml.vBCST, usaMVA = MVA && !(xb > 0 && Math.abs(r2(base*(1+MVA)) - xb) > Math.max(1, xb*0.01));
+  const Hc = it.semST ? 0 : r2(usaMVA ? base*(1+MVA) : (base-D)/(1-E)), Ic = it.semST ? 0 : r2(Hc*E - D);
+  // Lançamento: quando o item tem ST destacado na NF, vale o valor do XML (é o que o SAP recebe)
+  const xml = it.hasST && isFinite(it.xml.vICMSST) && it.xml.vICMSST > 0;
+  const H = xml ? it.xml.vBCST : Hc, I = xml ? it.xml.vICMSST : Ic;
+  // Total do item, unitário + ST e BC PIS/COFINS partem da mesma base (com IPI e despesas)
+  const N = r2(base + I), M = J ? r2(N/J) : NaN, O = r2(base - D);
+  return { A: it.seq, B, C, D, E, F, G, S, X, base, MVA, H, I, J, K: M, L: O, M, N, O, P: O*state.pis, Q: O*state.cof, Hc, Ic, xml, dif: xml ? r2(Ic - I) : NaN };
+}
+const sorted = () => state.nf.items.map(it => ({it, r: calc(it)})).sort((a,b)=> (a.r.A - b.r.A) || (a.it.nItem - b.it.nItem));
+
+/* ---------- navegação ---------- */
+function go(step){
+  state.step = step; document.body.classList.toggle('compact', step > 1);
+  $('#stUpload').hidden = step !== 1; $('#stSeq').hidden = step !== 2; $('#stRes').hidden = step !== 3;
+  const names = ['Enviar XML','Sequência do pedido','Resultado'];
+  $('#steps').innerHTML = names.map((n,i)=>`<span class="${i+1===step?'on':i+1<step?'done':''}"><b>${i+1<step?'✓':i+1}</b>${n}</span>`).join('');
+  if (step === 2) renderSeq();
+  if (step === 3) renderRes();
+}
+function nfHead(){
+  const nf = state.nf, d = nf.dhEmi ? new Date(nf.dhEmi).toLocaleDateString('pt-BR') : '';
+  return `<div class="kv"><div class="k">NF / Série</div><div class="v">${esc(nf.nNF)} / ${esc(nf.serie)}</div></div>
+    <div class="kv"><div class="k">Pedido</div><div class="v">${esc(nf.pedido||'—')}</div></div>
+    <div class="kv"><div class="k">Emissão</div><div class="v">${esc(d)}</div></div>
+    <div class="kv"><div class="k">Rota</div><div class="v">${esc(nf.ufO)} → ${esc(nf.ufD)}</div></div>
+    <div class="kv"><div class="k">Fornecedor</div><div class="v">${esc(nf.emit)}</div></div>`;
+}
+
+/* ---------- dados da NF para o SAP (clique para copiar) ---------- */
+function nfBox(){
+  const nf = state.nf, ch = String(nf.chave||'').replace(/\D/g,''), ok44 = ch.length === 44;
+  const dm = s => s ? String(s).slice(0,10).split('-').reverse().join('.') : '';
+  const serie = ok44 ? String(+ch.slice(22,25)) : String(+nf.serie || 0);
+  const f = (k, v, full, vazio) => `<button type="button" class="dnf${full?' full':''}" data-nfcopy="${esc(v||'')}" data-label="${esc(k)}"${v?'':' disabled'}><span class="k">${k}</span><span class="v">${esc(v||'—')}</span><span class="c">${v?'copiar':(vazio||'sem dado')}</span></button>`;
+  return `<div class="dnfbox"><div class="t"><span>Dados da NF para o SAP</span><span>clique para copiar</span></div><div class="dnfg">
+    ${f('Data de emissão', dm(nf.dhEmi))}${f('NF-série', nf.nNF + '-' + serie)}${f('Valor total da nota', isFinite(nf.vNF) ? fmt(nf.vNF) : '')}${f('Pedido', String(nf.pedido||'').trim())}${f('Protocolo de autorização', nf.prot, 0, 'sem protocolo')}${f('Data da autorização', dm(nf.dhAut), 0, 'sem protocolo')}${f('Nº aleatório', ok44 ? ch.slice(35,43) : '', 1)}${f('Chave de acesso', ok44 ? ch : '', 1)}</div>
+    ${nf.prot ? '' : '<div style="font-size:12px;color:var(--muted);margin-top:6px">Protocolo e data da autorização vêm do XML com protocolo (nfeProc / XML do Qive).</div>'}</div>`;
+}
+function closeDados(){ $('#modalHost').innerHTML = ''; }
+function openDados(){
+  if (!state.nf) return; const nf = state.nf;
+  $('#modalHost').innerHTML = `<div class="modal" id="dnfModal" role="dialog" aria-label="Dados da NF"><div class="card"><div class="mrow"><div><h3>NF ${esc(nf.nNF)} / ${esc(nf.serie)}</h3><div class="sub">${esc(nf.emit)}</div></div><button type="button" class="btn" id="dnfClose">Fechar</button></div>${nfBox()}</div></div>`;
+  $('#dnfClose').focus();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#btnDados, #btnDados2')) return openDados();
+  if (e.target.id === 'dnfModal' || e.target.closest('#dnfClose')) closeDados();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDados(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-nfcopy]'); if (!b || b.disabled) return;
+  const v = b.dataset.nfcopy; let ok = false;
+  try { await navigator.clipboard.writeText(v); ok = true; } catch(_) { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch(_) {} ta.remove(); }
+  if (!ok) return toast('Não foi possível copiar');
+  const box = b.closest('.dnfbox'); box.querySelectorAll('.dnf.ok').forEach(x => { x.classList.remove('ok'); x.querySelector('.c').textContent = 'copiar'; });
+  b.classList.add('ok'); b.querySelector('.c').textContent = '✓ copiado'; toast(`${b.dataset.label} copiado: ${v}`);
+});
+
+/* ---------- clonar linha: uma linha da NF que vira vários itens do pedido ---------- */
+const grp = it => it.g ?? it.nItem;
+function ensureB0(it){ if (!it.b0) it.b0 = { q: it.J, C: it.C, vIPI: it.vIPI||0, S: it.S||0, X: it.X||0, bc: it.xml.vBCST, st: it.xml.vICMSST, ic: it.xml.vICMS }; it.g = grp(it); }
+function rescaleGroup(g){
+  const items = state.nf.items.filter(x => grp(x) === g), b = items[0] && items[0].b0; if (!b) return;
+  const r2 = v => Math.round(v*100 + (v>=0?1e-9:-1e-9))/100;
+  const qs = items.reduce((s,x) => s + (+x.J||0), 0), exact = Math.abs(qs - b.q) < 1e-6, acc = {};
+  items.forEach((x,k) => {
+    const last = exact && k === items.length-1, f = b.q ? (+x.J||0)/b.q : 0;
+    [['C',b.C],['vIPI',b.vIPI],['S',b.S],['X',b.X]].forEach(([key,tot]) => { acc[key] = acc[key]||0; x[key] = last ? r2(tot-acc[key]) : r2((tot||0)*f); acc[key] += x[key]; });
+    [['vBCST',b.bc],['vICMSST',b.st],['vICMS',b.ic]].forEach(([key,tot]) => { if (!isFinite(tot)) { x.xml[key] = NaN; return; } const kk = 'x'+key; acc[kk] = acc[kk]||0; x.xml[key] = last ? r2(tot-acc[kk]) : r2(tot*f); acc[kk] += x.xml[key]; });
+  });
+}
+function regroup(){ new Set(state.nf.items.filter(x => x.b0).map(grp)).forEach(rescaleGroup); }
+function evenSplit(g){
+  const its = state.nf.items.filter(x => grp(x) === g), b = its[0].b0, n = its.length, each = Math.round(b.q/n*10000)/10000;
+  its.forEach((x,k) => { x.J = k === n-1 ? Math.round((b.q-each*(n-1))*10000)/10000 : each; }); rescaleGroup(g);
+}
+function addClone(p){
+  ensureB0(p);
+  const c = Object.assign({}, p, { xml: Object.assign({}, p.xml), seq: null, clone: true, g: grp(p) });
+  const arr = state.nf.items; let last = arr.indexOf(p); arr.forEach((x,k) => { if (grp(x) === grp(p)) last = k; });
+  arr.splice(last+1, 0, c); return c;
+}
+function cloneItem(i){ readSeq(); const p = state.nf.items[i]; addClone(p); evenSplit(grp(p)); renderSeq(); toast(`Linha ${p.nItem} dividida. Ajuste a quantidade e o item do pedido de cada parte.`); }
+function removeClone(i){ readSeq(); const it = state.nf.items[i]; if (!it || !it.clone) return; const g = grp(it); state.nf.items.splice(i,1); evenSplit(g); renderSeq(); }
+function qtyCell(it,i){ const g = grp(it), n = state.nf.items.filter(x => grp(x) === g).length;
+  return n > 1 ? `<input class="qtyin" id="qty-${i}" data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="Quantidade desta linha do pedido" value="${qty(it.J)}">` : `<span class="vl" style="text-align:center">${qty(it.J)}</span>`; }
+function actCell(it,i){ return `<span class="acts"><button type="button" class="btn ghost" data-clone="${i}" title="Dividir esta linha da NF em mais uma linha do pedido">⧉ Clonar</button>${it.clone ? `<button type="button" class="btn ghost" data-rmclone="${i}" title="Remover esta linha clonada">✕</button>` : ''}</span>`; }
+$('#stSeq').addEventListener('click', e => {
+  const c = e.target.closest('[data-clone]'); if (c) return cloneItem(+c.dataset.clone);
+  const r = e.target.closest('[data-rmclone]'); if (r) removeClone(+r.dataset.rmclone);
+});
+$('#seqList').addEventListener('change', e => {
+  if (!String(e.target.id).startsWith('qty-')) return;
+  readSeq(); state.nf.items.forEach((it,i) => { const el = $('#vl-'+i); if (el) el.textContent = brl(it.C); }); validateSeq(false);
+});
+$('#seqList').addEventListener('input', e => { if (String(e.target.id).startsWith('qty-') && !$('#seqErr').hidden) validateSeq(true); });
+
+/* ---------- etapa 2: sequência ---------- */
+function renderSeq(){
+  const nf = state.nf, n = nf.items.filter(x=>!x.clone).length, hasPed = nf.items.some(i=>i.nItemPed);
+  $('#nfhead1').innerHTML = nfHead();
+  $('#seqCount').textContent = `${n} ${n===1?'linha':'linhas'} na NF`;
+  $('#seqMsg').innerHTML = `A NF ${esc(nf.nNF)} tem <b>${n} ${n===1?'linha':'linhas'} de item</b>. Informe, para cada linha, o número do item no pedido${nf.pedido?' '+esc(nf.pedido):''} (SAP / invoice).` + (hasPed ? ' O XML traz o item do pedido; ele já foi preenchido.' : '');
+  $('#btnFillPed').hidden = !hasPed;
+  $('#seqList').innerHTML = `<div class="seqrow hd"><span>Linha NF</span><span>Produto</span><span style="text-align:right">Valor</span><span style="text-align:center">Qtd</span><span style="text-align:center">Item no pedido</span><span></span></div>` +
+    nf.items.map((it,i) => `<div class="seqrow">
+      <span class="ln">${it.nItem}</span>
+      <div class="ds"><div class="t" title="${esc(it.xProd)}">${esc(it.xProd)}</div><div class="s">${esc(it.cProd)} · NCM ${esc(it.ncm)} · Qtd ${qty(it.J)}</div></div>
+      <span class="vl" id="vl-${i}">${brl(it.C)}</span>${qtyCell(it,i)}
+      <input id="seq-${i}" data-i="${i}" inputmode="numeric" autocomplete="off" aria-label="Item no pedido da linha ${it.nItem}" value="${it.seq ?? ''}">${actCell(it,i)}
+    </div>`).join('');
+  validateSeq(false);
+  setTimeout(()=>{ const f = $('#seq-0'); if (f) f.focus(); }, 30);
+}
+function readSeq(){ state.nf.items.forEach((it,i) => { const v = num($('#seq-'+i).value); it.seq = isFinite(v) ? v : null; const q = $('#qty-'+i); if (q) { const n = num(q.value); if (isFinite(n) && n > 0) it.J = n; } }); regroup(); }
+function validateSeq(show){
+  const ins = [...document.querySelectorAll('#seqList input[id^="seq-"]')], vals = ins.map(x=>num(x.value));
+  const count = {}; vals.forEach(v => { if(isFinite(v)) count[v]=(count[v]||0)+1; });
+  let empty=0, dup=0;
+  ins.forEach((x,i) => { const v = vals[i], bad = !isFinite(v) || count[v]>1; if(!isFinite(v)) empty++; else if(count[v]>1) dup++; x.classList.toggle('bad', show && bad); });
+  let qerr = ''; const gs = {};
+  state.nf.items.forEach((it,i) => { if (!it.b0) return; const q = $('#qty-'+i), v = q ? num(q.value) : it.J; const o = gs[grp(it)] = gs[grp(it)] || { s: 0, b: it.b0.q, l: it.nItem }; o.s += isFinite(v) ? v : 0; });
+  Object.values(gs).forEach(o => { if (Math.abs(o.s - o.b) > 1e-6) qerr = `A soma das quantidades da linha ${o.l} é ${qty(o.s)}, mas a NF tem ${qty(o.b)}.`; });
+  const msg = empty ? `Falta preencher ${empty} ${empty===1?'linha':'linhas'}.` : dup ? 'Há números de item repetidos. Cada linha precisa de um item diferente.' : qerr;
+  $('#seqErr').textContent = msg; $('#seqErr').hidden = !(show && msg);
+  return !msg;
+}
+function fill(kind){
+  state.nf.items.forEach((it,i) => {
+    const el = $('#seq-'+i);
+    el.value = kind==='10' ? (i+1)*10 : kind==='1' ? i+1 : kind==='ped' ? (it.nItemPed && !it.clone ? parseInt(it.nItemPed,10) : el.value) : '';
+  });
+  validateSeq(false);
+}
+$('#stSeq').addEventListener('click', e => { const b = e.target.closest('[data-fill]'); if (b) fill(b.dataset.fill); });
+$('#seqList').addEventListener('keydown', e => {
+  if (e.target.tagName !== 'INPUT' || e.key !== 'Enter') return;
+  e.preventDefault(); const nx = $('#seq-'+(+e.target.dataset.i+1)); if (nx) { nx.focus(); nx.select(); } else $('#btnCalc').focus();
+});
+$('#seqList').addEventListener('input', () => { if (!$('#seqErr').hidden) validateSeq(true); });
+$('#seqList').addEventListener('paste', e => {
+  const t = (e.clipboardData||window.clipboardData).getData('text'); const parts = t.split(/[\r\n\t;]+/).map(s=>s.trim()).filter(Boolean);
+  if (parts.length < 2 || e.target.tagName!=='INPUT') return;
+  e.preventDefault(); let i = +e.target.dataset.i; parts.forEach(p => { const el = $('#seq-'+i++); if (el) el.value = p; }); validateSeq(false); toast(`${parts.length} itens colados a partir desta linha`);
+});
+$('#btnPasteToggle').addEventListener('click', () => { $('#pasteBox').hidden = !$('#pasteBox').hidden; if(!$('#pasteBox').hidden) $('#pasteTa').focus(); });
+$('#btnPasteApply').addEventListener('click', () => {
+  const parts = $('#pasteTa').value.split(/[\r\n\t;]+/).map(s=>s.trim()).filter(Boolean);
+  const n = state.nf.items.length;
+  parts.slice(0,n).forEach((p,i) => $('#seq-'+i).value = p);
+  validateSeq(false); $('#pasteBox').hidden = true;
+  toast(parts.length === n ? `${n} itens aplicados` : `Lista com ${parts.length} valores para ${n} linhas. Confira as linhas.`);
+});
+$('#btnCalc').addEventListener('click', () => { if (!validateSeq(true)) return; readSeq(); saveSeq(); go(3); });
+$('#btnBack1').addEventListener('click', () => go(1));
+
+/* ---------- etapa 3: resultado ---------- */
+const COLS = [['A','Item SAP/Invoice'],['B','% interestadual'],['C','Valor produto'],['D','ICMS'],['E','% interna'],['F','% IPI'],['G','Valor'],['H','BC ICMS-ST'],['I','ICMS-ST'],['J','Quantidade'],['K','Valor Unitario sem $'],['L','Base de Pis/Cofins sem $'],['M','Vlr Unitário + ST'],['N','Vlr total item'],['O','BC Pis e cofins'],['P','PIS'],['Q','COFINS']];
+function ed(i, f, v, cls=''){ return `<input class="ed ${cls}" id="ed-${i}-${f}" data-i="${i}" data-f="${f}" value="${esc(v)}" inputmode="decimal" aria-label="${f}">`; }
+function renderRes(){
+  const nf = state.nf, all = sorted();
+  const sum = (rs,k) => rs.reduce((s,x)=>s+(x.r[k]||0),0);
+  const H = sum(all,'H'), I = sum(all,'I'), N = sum(all,'N'), C = sum(all,'N') - I, O = sum(all,'O');
+  $('#kpis').innerHTML = `
+    <div class="kpi plain"><span class="k">Itens</span><span class="v">${all.length}</span><span class="x">Pedido ${esc(nf.pedido||'—')}</span></div>
+    <div class="kpi"><span class="k">BC ICMS-ST (montante)</span><span class="v">${brl(H)}</span><span class="x">Base dupla: ${brl(sum(all,'Hc'))}</span></div>
+    <div class="kpi"><span class="k">VL ICMS-ST (montante)</span><span class="v">${brl(I)}</span><span class="x">Base dupla: ${brl(sum(all,'Ic'))}${all.some(x=>x.r.xml)?` · dif. ${brl(sum(all,'Ic')-I)}`:''}</span></div>
+    <div class="kpi plain"><span class="k">VL líquido NF (sem ST)</span><span class="v">${brl(C)}</span><span class="x">BC PIS/COFINS ${brl(O)}</span></div>
+    <div class="kpi green"><span class="k">VL total NF (com ST)</span><span class="v">${brl(N)}</span><span class="x">XML: ${brl(nf.vNF)}</span></div>`;
+  $('#nfhead2').innerHTML = nfHead();
+  const rs = all.filter(({it,r}) => state.flt==='all' || (state.flt==='st' ? it.hasST : state.flt==='nost' ? !it.hasST : Math.abs(r.dif)>0.05));
+  $('#resCount').textContent = `${rs.length} ${rs.length===1?'item':'itens'}`;
+  const idx = it => nf.items.indexOf(it);
+  $('#tbl').innerHTML = `<thead><tr>
+      <th class="seq"><span class="c">A</span>Item pedido</th><th class="l">Linha NF / Descrição</th>
+      <th><span class="c">C</span>Valor produto</th><th><span class="c">J</span>Quant</th>
+      <th><span class="c">B</span>Alíq. ICMS</th><th><span class="c">D</span>ICMS</th>
+      <th><span class="c">E</span>% interna</th><th><span class="c">F</span>% IPI</th>
+      <th><span class="c">H</span>BC ICMS-ST</th><th><span class="c">I</span>VL ICMS-ST</th><th title="ST pela base dupla menos o ST destacado na NF">Dif. ST</th>
+      <th class="hl"><span class="c">M</span>VL unit + ST</th><th><span class="c">N</span>VL total c/ ST</th>
+      <th class="hl"><span class="c">O</span>BC PIS/COFINS</th><th><span class="c">P</span>PIS</th><th><span class="c">Q</span>COFINS</th></tr></thead>
+    <tbody>${rs.map(({it,r}) => { const i = idx(it); return `<tr>
+      <td class="seq">${r.A}</td>
+      <td class="l desc" title="${esc(it.cProd+' · '+it.xProd)}">${esc(it.xProd)}<small>Linha ${it.nItem} · ${esc(it.cProd)}</small></td>
+      <td>${ed(i,'C',fmt(r.C))}</td><td>${ed(i,'J',qty(r.J),'pct')}</td>
+      <td>${ed(i,'B',pct(r.B),'pct')}%</td><td>${fmt(r.D)}</td>
+      <td>${ed(i,'E',pct(r.E),'pct')}%</td><td>${ed(i,'F',pct(r.F),'pct')}%</td>
+      <td><b>${fmt(r.H)}</b>${r.xml?'<small class="src">XML</small>':''}</td><td>${fmt(r.I)}${r.xml?'<small class="src">XML</small>':''}</td>
+      <td class="${!isFinite(r.dif)?'':Math.abs(r.dif)>0.05?'dif':'ok'}">${isFinite(r.dif)?(r.dif>0?'+':'')+fmt(r.dif):'—'}</td><td class="hl cpv" data-cp="${fmt(r.M)}" title="Clique para copiar">${fmt(r.M)}</td><td>${fmt(r.N)}</td>
+      <td class="hl cpv" data-cp="${fmt(r.O)}" title="Clique para copiar">${fmt(r.O)}</td><td>${fmt(r.P)}</td><td>${fmt(r.Q)}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td></td><td class="l">TOTAL</td><td>${fmt(sum(rs,'C'))}</td><td></td><td></td><td>${fmt(sum(rs,'D'))}</td><td></td><td></td>
+      <td>${fmt(sum(rs,'H'))}</td><td>${fmt(sum(rs,'I'))}</td><td>${fmt(sum(rs,'dif'))}</td><td class="hl cpv" data-cp="${fmt(sum(rs,'M'))}" title="Clique para copiar">${fmt(sum(rs,'M'))}</td><td>${fmt(sum(rs,'N'))}</td><td class="hl cpv" data-cp="${fmt(sum(rs,'O'))}" title="Clique para copiar">${fmt(sum(rs,'O'))}</td><td>${fmt(sum(rs,'P'))}</td><td>${fmt(sum(rs,'Q'))}</td></tr></tfoot>`;
+}
+$('#tbl').addEventListener('change', e => {
+  const t = e.target; if (!t.dataset.f) return;
+  const it = state.nf.items[+t.dataset.i], f = t.dataset.f, v = num(t.value);
+  if (['B','E','F'].includes(f)) it[f] = isFinite(v) ? v/100 : (f==='E' ? NaN : 0); else it[f] = isFinite(v) ? v : 0;
+  if (f === 'F') it.vIPI = 0;
+  const id = t.id; renderRes(); const again = document.getElementById(id); if (again) again.focus();
+});
+$('#tbl').addEventListener('click', async e => {
+  const c = e.target.closest('.cpv'); if (!c) return; const v = c.dataset.cp; let ok = false;
+  try { await navigator.clipboard.writeText(v); ok = true; } catch(_) { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch(_) {} ta.remove(); }
+  if (!ok) return toast('Não foi possível copiar');
+  c.classList.add('cpd'); setTimeout(() => c.classList.remove('cpd'), 700); toast(`Copiado: ${v}`);
+});
+$('#tbl').addEventListener('keydown', e => { if (e.key==='Enter' && e.target.tagName==='INPUT') e.target.blur(); });
+document.querySelector('.filters').addEventListener('click', e => { const f = e.target.dataset.flt; if(!f) return; state.flt = f; document.querySelectorAll('.filters .chip').forEach(c=>c.setAttribute('aria-pressed', c.dataset.flt===f)); renderRes(); });
+document.querySelector('.copyrow').addEventListener('click', e => { const k = e.target.closest('[data-copy]'); if(!k) return; copyText(sorted().map(x => fmt(x.r[k.dataset.copy])).join('\n')); });
+$('#btnCopy').addEventListener('click', () => {
+  copyText([COLS.map(c=>c[1]).join('\t'), ...sorted().map(({r}) => COLS.map(([c]) => ['B','E','F'].includes(c) ? pct(r[c])+'%' : c==='A' ? r.A : c==='J' ? qty(r.J) : fmt(r[c])).join('\t'))].join('\n'));
+});
+$('#btnSeqEdit').addEventListener('click', () => go(2));$('#btnNew').addEventListener('click', () => { state.nf = null; go(1); });
+
+/* ---------- Excel (layout da planilha, com fórmulas) ---------- */
+function buildXlsx(){
+  const nf = state.nf, rs = sorted(), ws = {}, last = 4 + rs.length, P='0.00%', M='#,##0.00';
+  const set = (r,c) => ws[r] = c;
+  set('B1',{t:'s',v:'Insumo com ICMS-ST Base Dupla'}); set('S1',{t:'s',v:'NF/PEDIDO'}); set('T1',{t:'s',v:`${nf.nNF}${nf.pedido?' / '+nf.pedido:''}`});
+  ['D','H','I','N','O','P','Q'].forEach(c => set(c+'3',{t:'n',f:`SUBTOTAL(9,${c}5:${c}${last})`,z:M}));
+  COLS.forEach(([c,n]) => set(c+'4',{t:'s',v:n})); set('S4',{t:'s',v:'Linha NF'}); set('T4',{t:'s',v:'Cód. fornecedor'}); set('U4',{t:'s',v:'Descrição (XML)'}); set('W4',{t:'s',v:'Frete/seguro/outras'}); set('X4',{t:'s',v:'Desconto'}); set('Y4',{t:'s',v:'MVA'}); set('Z4',{t:'s',v:'BC-ST base dupla'}); set('AA4',{t:'s',v:'ST base dupla'}); set('AB4',{t:'s',v:'Dif. ST (base dupla − NF)'});
+  rs.forEach(({it,r},i) => { const R = 5+i;
+    set('A'+R,{t:'n',v:r.A}); set('B'+R,{t:'n',v:r.B,z:P}); set('C'+R,{t:'n',v:r.C,z:M});
+    const bs = `(C${R}+G${R}+W${R}-X${R})`;
+    set('D'+R,{t:'n',f:`ROUND(${bs}*B${R},2)`,z:M}); set('E'+R,{t:'n',v:r.E,z:P}); set('F'+R,{t:'n',v:r.F,z:P});
+    set('G'+R,{t:'n',v:r.G,z:M});
+    // conferência pela base dupla em Z/AA; H e I usam o XML quando há ST destacado
+    set('Z'+R, it.semST ? {t:'n',v:0,z:M} : {t:'n',f:`ROUND(IF(Y${R}>0,${bs}*(1+Y${R}),(${bs}-D${R})/(1-E${R})),2)`,z:M});
+    set('AA'+R, it.semST ? {t:'n',v:0,z:M} : {t:'n',f:`ROUND((Z${R}*E${R})-D${R},2)`,z:M});
+    set('AB'+R,{t:'n',f:`AA${R}-I${R}`,z:M});
+    set('H'+R, r.xml ? {t:'n',v:r.H,z:M} : {t:'n',f:`Z${R}`,z:M});
+    set('I'+R, r.xml ? {t:'n',v:r.I,z:M} : {t:'n',f:`AA${R}`,z:M});
+    set('J'+R,{t:'n',v:r.J}); set('K'+R,{t:'n',f:`M${R}`,z:M}); set('L'+R,{t:'n',f:`O${R}`,z:M});
+    set('M'+R,{t:'n',f:`ROUND(N${R}/J${R},2)`,z:M}); set('N'+R,{t:'n',f:`${bs}+I${R}`,z:M}); set('O'+R,{t:'n',f:`${bs}-D${R}`,z:M});
+    set('W'+R,{t:'n',v:r.S,z:M}); set('X'+R,{t:'n',v:r.X,z:M}); set('Y'+R,{t:'n',v:r.MVA||0,z:P});
+    set('P'+R,{t:'n',f:`O${R}*${state.pis}`,z:M}); set('Q'+R,{t:'n',f:`O${R}*${state.cof}`,z:M});
+    set('S'+R,{t:'n',v:it.nItem}); set('T'+R,{t:'s',v:it.cProd}); set('U'+R,{t:'s',v:it.xProd});
+  });
+  ws['!ref'] = `A1:AB${last}`; ws['!autofilter'] = { ref: `A4:Q${last}` };
+  ws['!cols'] = COLS.map(()=>({wch:14})).concat([{wch:3},{wch:10},{wch:16},{wch:44},{wch:3},{wch:12},{wch:12},{wch:10},{wch:14},{wch:14},{wch:14}]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Planilha (2)');
+  return new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'}));
+}
+
+/* ---------- sequência do pedido gravada por NF (neste navegador) ----------
+   Versão GitHub Pages: a gravação usa o localStorage do navegador. Na próxima vez que a mesma NF
+   (mesma chave de acesso) for enviada, a sequência, as quantidades e as linhas clonadas voltam prontas. */
+const LS_PREFIX = 'baseST.seqnf.';
+const dbP = Promise.resolve({
+  doc: path => ({
+    get: async () => { let v = null; try { v = JSON.parse(localStorage.getItem(LS_PREFIX + path)); } catch(_) {} return { exists: !!v, data: () => v }; },
+    set: async obj => { localStorage.setItem(LS_PREFIX + path, JSON.stringify(obj)); }
+  })
+});
+function nfKey(){ const nf = state.nf, ch = String(nf.chave||'').replace(/\D/g,''); return ch.length === 44 ? ch : `nf${nf.nNF}_${+nf.serie||0}_${Math.round((nf.vNF||0)*100)}`; }
+async function saveSeq(){
+  const db = await dbP; if (!db || !state.nf) return;
+  try {
+    const o = {}; state.nf.items.forEach(it => { if (it.seq != null && !it.clone) o[it.nItem] = it.seq; });
+    await db.doc('seqnf/' + nfKey()).set({ seq: o, rows: state.nf.items.map(it => ({ n: it.nItem, cl: !!it.clone, seq: it.seq, q: it.J })), nf: String(state.nf.nNF||''), pedido: String(state.nf.pedido||''), emit: String(state.nf.emit||''), t: Date.now() });
+    toast('Sequência gravada para esta NF');
+  } catch(e) { toast('Não foi possível gravar a sequência'); }
+}
+async function restoreSeq(){
+  const db = await dbP; if (!db) return;
+  try {
+    const sn = await db.doc('seqnf/' + nfKey()).get(); if (!sn.exists) return;
+    const dd = sn.data() || {}, o = dd.seq || {}, rows = Array.isArray(dd.rows) ? dd.rows : null; let n = 0;
+    if (rows) rows.filter(r => r.cl).forEach(r => { const p = state.nf.items.find(x => x.nItem === r.n && !x.clone); if (p) addClone(p); });
+    if (rows && rows.length === state.nf.items.length) { rows.forEach((r,k) => { const it = state.nf.items[k]; if (r.seq != null && isFinite(+r.seq)) { it.seq = +r.seq; n++; } if (it.b0 && isFinite(+r.q)) it.J = +r.q; }); regroup(); }
+    else state.nf.items.forEach(it => { const v = o[it.nItem]; if (v != null && isFinite(+v)) { it.seq = +v; n++; } });
+    if (n) setTimeout(() => toast(`Sequência salva desta NF carregada (${n} ${n===1?'item':'itens'})`), 250);
+  } catch(e) {}
+}
+
+/* ---------- download do Excel (navegador) ---------- */
+$('#btnXlsx').addEventListener('click', () => {
+  const nf = state.nf;
+  try {
+    const blob = new Blob([buildXlsx()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `Base_ST_NF${nf.nNF}${nf.pedido?'_PED'+nf.pedido:''}.xlsx`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast('Arquivo baixado');
+  } catch(err) { toast('Não foi possível gerar o Excel: ' + (err && err.message || 'erro') + '. Use "Copiar para Excel".'); }
+});
+
+/* ---------- upload ---------- */
+async function loadText(text){
+  try { state.nf = parseNFe(text); $('#upErr').hidden = true;
+    const anyST = state.nf.items.some(i => i.hasST);
+    state.nf.items.forEach(it => { it.seq = it.nItemPed ? parseInt(it.nItemPed,10) : null; it.semST = anyST && !it.hasST; });
+    await restoreSeq();
+    go(2);
+  } catch(err){ $('#upErr').textContent = err.message; $('#upErr').hidden = false; }
+}
+$('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = () => loadText(r.result); r.readAsText(f); } e.target.value=''; });
+const drop = $('#drop');
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) { const r = new FileReader(); r.onload = () => loadText(r.result); r.readAsText(f); } });
+$('#btnSample').addEventListener('click', () => loadText(SAMPLE_XML));
+
+/* ---------- abas e parâmetros ---------- */
+function tab(how){ $('#tabProc').setAttribute('aria-selected', !how); $('#tabHow').setAttribute('aria-selected', how); $('#viewProc').style.display = how ? 'none' : 'flex'; $('#viewHow').hidden = !how; }
+$('#tabProc').addEventListener('click', () => tab(false)); $('#tabHow').addEventListener('click', () => tab(true));
+[['#pPis','pis','#howPis'],['#pCof','cof','#howCof'],['#pInt','intDef',null]].forEach(([s,k,h]) => $(s).addEventListener('change', e => { const v = num(e.target.value); if (isFinite(v)) { state[k] = v/100; if (h) $(h).textContent = fmt(v); if (state.step===3) renderRes(); } }));
+
+go(1);
+</script>
+</body>
+</html>
